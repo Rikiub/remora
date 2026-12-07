@@ -3,7 +3,6 @@ dev = [{ include-group = "lint" }, { include-group = "test" }]
 lint = ["ruff>=0.17.0", "ty>=1.0.0"]
 test = ["anyio>=4.12.1", "pytest>=9.0.0", "pytest-mock>=3.15.1"]
 
-# pytest
 [tool.pytest]
 strict = true
 anyio_mode = "auto"
@@ -13,14 +12,11 @@ markers = [
   "unit: tests that run offline and simulate core operations",
 ]
 
-# uv
+[tool.ruff]
+src = ["packages/*/src"]
+
 [tool.uv.sources]
 remora = { workspace = true }
 
 [tool.uv.workspace]
 members = ["packages/*"]
-
-# ruff
-[tool.ruff]
-src = ["packages/*/src"]
-target-version = "py311"
