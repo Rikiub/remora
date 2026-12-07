@@ -30,5 +30,5 @@ class CodecInfo(RemoraModel, Generic[_T]):
         if codec := (
             VideoCodecFamily.get(self.original) or AudioCodecFamily.get(self.original)
         ):
-            return codec  # ty: ignore[invalid-return-type]
+            return codec  # ty: ignore[invalid-explicit-return]
         raise ValueError(self.original)

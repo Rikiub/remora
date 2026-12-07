@@ -114,7 +114,7 @@ FilterValue = Iterable[_F] | _F | None
 def to_tuple(value: _F | Iterable[_F]) -> tuple[_F, ...]:
     """Normalize a string or iterable of strings into a tuple."""
     if isinstance(value, (str, int, bytes)):
-        return (value,)  # ty: ignore[invalid-return-type]
+        return (value,)  # ty: ignore[invalid-explicit-return]
     if isinstance(value, Iterable):
         return tuple(value)
     return tuple(value)  # ty: ignore[invalid-argument-type]

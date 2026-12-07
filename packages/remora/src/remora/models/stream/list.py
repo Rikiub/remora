@@ -90,8 +90,8 @@ class Streams(BaseTuple[Annotated[_Stream, _LogOnErrorOmit]], Generic[_Stream]):
                 if isinstance(s, VideoStream)
                 and (codec := s.video.codec)
                 and (
-                    codec.normalized.startswith(values)  # ty: ignore[invalid-argument-type]
-                    or codec.original.startswith(values)  # ty: ignore[invalid-argument-type]
+                    codec.normalized.startswith(values)
+                    or codec.original.startswith(values)
                 )
             )
         if audio_codec:
