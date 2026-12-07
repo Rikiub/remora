@@ -17,9 +17,7 @@ nav = [
     { "Installation" = "lib/installation.md" },
     { "Usage" = "lib/usage.md" },
   ] },
-  { "CLI" = [
-    "cli/index.md",
-  ] },
+  { "CLI" = ["cli/index.md"] },
 ]
 
 # extra_css = ["stylesheets/extra.css"]
