@@ -88,6 +88,40 @@ def test_audio_only_format():
     assert check_type(results, AudioStream)
 
 
+def test_music_site_returns_only_audio():
+    """Music site URLs should select only the audio stream."""
+    media = make_media(
+        muxed_stream(height=1080),
+        video_stream(height=1080),
+        audio_stream(bitrate=128),
+        webpage_url="https://www.youtube.com/watch?v=test",
+        original_url="https://music.youtube.com/watch?v=test",
+    )
+    results = resolve(media)
+
+    assert str(media.url) == "https://music.youtube.com/watch?v=test"
+    assert media._is_audio_only
+    assert not check_type(results, MuxedStream)
+    assert not check_type(results, VideoStream)
+    assert check_type(results, AudioStream)
+
+
+def test_regular_youtube_returns_video():
+    """Regular YouTube URLs should not be treated as audio-only."""
+    media = make_media(
+        muxed_stream(height=1080),
+        video_stream(height=1080),
+        audio_stream(bitrate=128),
+        webpage_url="https://www.youtube.com/watch?v=test",
+        original_url="https://www.youtube.com/watch?v=test",
+    )
+    results = resolve(media)
+
+    assert not media._is_audio_only
+    assert check_type(results, VideoStream)
+    assert check_type(results, AudioStream)
+
+
 def test_falls_back_to_pair_without_muxed():
     """Without any muxed stream, the pair is always selected."""
     media = make_media(
@@ -138,13 +172,14 @@ def resolve(media: Media, **kwargs) -> list[Stream]:
     return StreamSelector().resolve(media, **kwargs)
 
 
-def make_media(*streams) -> Media:
+def make_media(*streams, **kwargs) -> Media:
+    kwargs.setdefault("url", URL)
     return Media(
         extractor=ExtractorInfo(id="Youtube", name="youtube"),
         id="test",
         title="Test",
-        url=URL,
         streams=list(streams),
+        **kwargs,
     )
 
 
