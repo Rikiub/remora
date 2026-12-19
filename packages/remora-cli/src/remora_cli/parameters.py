@@ -7,7 +7,7 @@ from typing import Annotated, get_args
 
 from cyclopts import Parameter, validators
 
-from remora._cookies import BrowserName
+from remora.cookies import BrowserName
 from remora.logs import LoggingLevels
 from remora.models import (
     Cookies,
@@ -122,7 +122,7 @@ class NetworkParameters:
         elif isinstance(self.cookies, Path):
             cookies = Cookies.from_file(self.cookies)
         else:
-            from remora._cookies import extract_cookies_from_browser
+            from remora.cookies import extract_cookies_from_browser
 
             cookies = await extract_cookies_from_browser(self.cookies)
 

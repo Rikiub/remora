@@ -141,9 +141,9 @@ class Cookies(BaseTuple[Cookie]):
 
     @classmethod
     def from_cookie_header(cls, data: str) -> Self:
-        from remora._cookies import LenientSimpleCookie
+        from remora.cookies import _LenientSimpleCookie
 
-        parsed = LenientSimpleCookie(data)
+        parsed = _LenientSimpleCookie(data)
         return cls(
             {
                 "name": name,
@@ -157,9 +157,9 @@ class Cookies(BaseTuple[Cookie]):
         )
 
     def to_cookie_header(self) -> str:
-        from remora._cookies import LenientSimpleCookie
+        from remora.cookies import _LenientSimpleCookie
 
-        encoder = LenientSimpleCookie()
+        encoder = _LenientSimpleCookie()
         values = []
 
         for c in self:

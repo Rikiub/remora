@@ -6,6 +6,8 @@ from anyio.to_thread import run_sync
 
 from remora.models import Cookie, Cookies
 
+__all__ = ["BrowserName", "extract_cookies_from_browser"]
+
 BrowserName = Literal[
     "brave",
     "chrome",
@@ -40,7 +42,7 @@ async def extract_cookies_from_browser(
     )
 
 
-class LenientSimpleCookie(SimpleCookie):
+class _LenientSimpleCookie(SimpleCookie):
     """More lenient version of http.cookies.SimpleCookie
 
     Copied directly from yt-dlp implementation. Mostly to avoid depend of yt-dlp.
