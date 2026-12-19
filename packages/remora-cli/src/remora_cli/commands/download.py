@@ -185,7 +185,7 @@ async def download(
                 convert_to=convert,
                 ffmpeg_location=ffmpeg_location,
             ),
-            network_options=network.build_options(),
+            network_options=await network.build_options(),
         )
 
     async with client:

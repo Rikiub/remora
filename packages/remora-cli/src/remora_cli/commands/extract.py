@@ -93,7 +93,7 @@ async def extract(
         from remora_cli.pipeline.extractor import dict_to_table, extract_queries
 
         console = Console()
-        client = remora.Client(network_options=network.build_options())
+        client = remora.Client(network_options=await network.build_options())
 
     # Determine user intent
     sel_format = format

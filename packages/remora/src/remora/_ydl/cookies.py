@@ -10,7 +10,7 @@ __all__ = ["extract_cookies_from_browser"]
 
 def extract_cookies_from_browser(
     browser_name: str,
-    profile: str = "default",
+    profile: str | None = None,
     keyring: str | None = None,
 ) -> YoutubeDLCookieJar:
 

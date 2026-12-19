@@ -11,7 +11,9 @@ BrowserName = Literal[
     "chrome",
     "chromium",
     "edge",
+    "firefox",
     "opera",
+    "safari",
     "vivaldi",
     "whale",
 ]
@@ -19,7 +21,7 @@ BrowserName = Literal[
 
 async def extract_cookies_from_browser(
     browser: BrowserName,
-    profile: str = "default",
+    profile: str | None = None,
 ) -> Cookies:
     from remora._ydl.cookies import extract_cookies_from_browser as from_browser
 

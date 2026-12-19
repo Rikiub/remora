@@ -3,10 +3,11 @@
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, get_args
 
 from cyclopts import Parameter, validators
 
+from remora._cookies import BrowserName
 from remora.logs import LoggingLevels
 from remora.models import (
     Cookies,
@@ -15,6 +16,8 @@ from remora.models import (
     validate_impersonate_target,
 )
 from remora_cli.parsers import Query
+
+_BROWSER_NAMES = get_args(BrowserName)
 
 QueryParameter = Annotated[
     Generator[Query],
@@ -65,22 +68,36 @@ class DisplayParameters:
         setup_logging(self.log_level)
 
 
+def _validate_cookies(type_, value):
+    if not isinstance(value, Path):
+        return
+
+    try:
+        validators.Path(
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            ext=["txt", "json"],
+        )(type_, value)
+    except ValueError:
+        browsers = ", ".join(_BROWSER_NAMES)
+        raise ValueError(
+            f'"{value}" must be an existing cookies file (.txt or .json) '
+            f"or a supported browser: {browsers}"
+        ) from None
+
+
 @Parameter(name="*", group="Network")
 @dataclass(slots=True)
 class NetworkParameters:
     """Commons network options."""
 
     cookies: Annotated[
-        Path | None,
+        BrowserName | Path | None,
         Parameter(
-            help="Path to a cookies file.",
-            metavar="FILE",
-            validator=validators.Path(
-                exists=True,
-                file_okay=True,
-                dir_okay=False,
-                ext=["txt", "json"],
-            ),
+            help="Path to a cookies file or browser name to extract cookies from.",
+            metavar="FILE|BROWSER",
+            validator=_validate_cookies,
         ),
     ] = None
     proxy: Annotated[
@@ -99,10 +116,19 @@ class NetworkParameters:
         ),
     ] = None
 
-    def build_options(self) -> NetworkOptions:
+    async def build_options(self) -> NetworkOptions:
+        if not self.cookies:
+            cookies = None
+        elif isinstance(self.cookies, Path):
+            cookies = Cookies.from_file(self.cookies)
+        else:
+            from remora._cookies import extract_cookies_from_browser
+
+            cookies = await extract_cookies_from_browser(self.cookies)
+
         # Init options
         network = NetworkOptions(
-            cookies=Cookies.from_file(self.cookies) if self.cookies else None,
+            cookies=cookies,
             proxy=self.proxy,
         )
 
