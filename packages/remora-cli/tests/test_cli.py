@@ -22,7 +22,7 @@ def test_cli_config_flag(tmp_path):
     cfg_file.write_text("[download]\nconcurrency = 7\n", encoding="utf-8")
 
     try:
-        app(["--config", str(cfg_file), "config", "show"])
-        app(["--config", "false", "config", "show"])
+        app.meta(["--config", str(cfg_file), "config", "show"])
+        app.meta(["--config", "false", "config", "show"])
     except SystemExit as e:
         assert e.code == 0 or e.code is None

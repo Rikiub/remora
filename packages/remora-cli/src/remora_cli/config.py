@@ -23,6 +23,7 @@ __all__ = [
     "load_config",
     "save_config",
     "set_config_override",
+    "validate_config",
 ]
 
 _config_override: Path | bool = True
@@ -70,6 +71,26 @@ class Config(BaseSettings):
     def defaults(cls) -> Config:
         """Return configuration with default values, without reading the file."""
         return cls.model_construct()
+
+
+class _DataConfig(Config):
+    """Config model that only validates passed data."""
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return (init_settings,)
+
+
+def validate_config(data: dict[str, Any]) -> Config:
+    """Validate configuration data without reading the config file."""
+    return _DataConfig.model_validate(data)
 
 
 def _collect_literals(annotation: Any) -> list[str]:
