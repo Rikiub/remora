@@ -5,13 +5,14 @@ from typing import Annotated, Literal
 
 import tomli_w
 from cyclopts import App, Parameter
+from loguru import logger
 from rich.json import JSON
 from rich.syntax import Syntax
 
-from remora_cli.config import get_config_path, load_config, save_config
+from remora_cli.config import Config, get_config_path, load_config, save_config
 from remora_cli.parameters.groups import Groups
 from remora_cli.pipeline.extractor import dict_to_table
-from remora_cli.ui.rich import CONSOLE, Console, smart_print
+from remora_cli.ui.rich import Console, smart_print
 
 app = App(
     name="config",
@@ -32,18 +33,18 @@ def init(
     ] = False,
 ):
     """Initialize default configuration file."""
+
     config_path = get_config_path()
     if config_path.is_file() and not force:
-        CONSOLE.print(
-            f"[yellow]Configuration file already exists at {config_path}. Use --force to overwrite.[/]"
+        logger.warning(
+            f"Configuration file already exists at {config_path}. Use --force to overwrite."
         )
         return
 
-    from remora_cli.config import Config
-
     config = Config.defaults()
     save_config(config)
-    CONSOLE.print(f"[green]Successfully initialized configuration at {config_path}[/]")
+
+    logger.success(f"Successfully initialized configuration at {config_path}")
 
 
 @app.command
@@ -75,6 +76,7 @@ def show(
 
     if sel_format == "json":
         json_str = json.dumps(data, indent=2)
+
         if console.is_terminal:
             smart_print(JSON(json_str))
         else:
@@ -82,6 +84,7 @@ def show(
 
     elif sel_format == "toml":
         toml_str = tomli_w.dumps(data)
+
         if console.is_terminal:
             syntax = Syntax(toml_str, "toml", line_numbers=True)
             smart_print(syntax)
@@ -90,6 +93,7 @@ def show(
 
     elif sel_format == "table":
         table = dict_to_table(data)
+
         if console.is_terminal:
             smart_print(table)
         else:

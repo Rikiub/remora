@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import tomllib
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, get_args, get_origin
 
 import tomli_w
 from loguru import logger
@@ -72,6 +72,40 @@ class Config(BaseSettings):
         return cls.model_construct()
 
 
+def _collect_literals(annotation: Any) -> list[str]:
+    """Collect the string values of any Literal inside an annotation."""
+    if get_origin(annotation) is Annotated:
+        annotation = get_args(annotation)[0]
+    if get_origin(annotation) is Literal:
+        return [str(arg) for arg in get_args(annotation)]
+    values: list[str] = []
+    for arg in get_args(annotation):
+        values.extend(_collect_literals(arg))
+    return values
+
+
+def _accepted_values(loc: tuple[Any, ...]) -> list[str]:
+    """Return the allowed literal values for the field at `loc`."""
+    model: Any = Config
+    annotation: Any = None
+    for key in loc:
+        fields = getattr(model, "model_fields", None)
+        if not isinstance(key, str) or fields is None or key not in fields:
+            return []
+        annotation = fields[key].annotation
+        nested = annotation
+        while get_origin(nested) is Annotated:
+            nested = get_args(nested)[0]
+        if hasattr(nested, "model_fields"):
+            model = nested
+        else:
+            model = next(
+                (arg for arg in get_args(nested) if hasattr(arg, "model_fields")),
+                None,
+            )
+    return list(dict.fromkeys(_collect_literals(annotation)))
+
+
 def _invalidate_field(data: dict[str, Any], loc: tuple[Any, ...]) -> None:
     """Set an invalid field to None so the rest of the config stays usable."""
     if not loc:
@@ -109,7 +143,11 @@ def load_config() -> Config:
             loc = error["loc"]
             field = ".".join(str(part) for part in loc)
 
-            logger.warning("Invalid config value at '{}': {}", field, error["msg"])
+            msg = error["msg"]
+            accepted = _accepted_values(loc)
+            if accepted and not all(value in msg for value in accepted):
+                msg = f"{msg}. Accepted values: {', '.join(accepted)}"
+            logger.warning("Invalid config value at '{}': {}", field, msg)
             _invalidate_field(raw, loc)
         try:
             config = Config(**raw)
