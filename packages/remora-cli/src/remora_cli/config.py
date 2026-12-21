@@ -88,12 +88,15 @@ def _accepted_values(loc: tuple[Any, ...]) -> list[str]:
     """Return the allowed literal values for the field at `loc`."""
     model: Any = Config
     annotation: Any = None
+
     for key in loc:
         fields = getattr(model, "model_fields", None)
         if not isinstance(key, str) or fields is None or key not in fields:
             return []
+
         annotation = fields[key].annotation
         nested = annotation
+
         while get_origin(nested) is Annotated:
             nested = get_args(nested)[0]
         if hasattr(nested, "model_fields"):
@@ -145,8 +148,10 @@ def load_config() -> Config:
 
             msg = error["msg"]
             accepted = _accepted_values(loc)
+
             if accepted and not all(value in msg for value in accepted):
                 msg = f"{msg}. Accepted values: {', '.join(accepted)}"
+
             logger.warning("Invalid config value at '{}': {}", field, msg)
             _invalidate_field(raw, loc)
         try:
