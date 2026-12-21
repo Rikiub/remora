@@ -11,8 +11,8 @@ from rich.syntax import Syntax
 
 from remora_cli.config import Config, get_config_path, load_config, save_config
 from remora_cli.parameters.groups import Groups
-from remora_cli.pipeline.extractor import dict_to_table
 from remora_cli.ui.rich import Console, smart_print
+from remora_cli.ui.table import dict_to_table
 
 app = App(
     name="config",

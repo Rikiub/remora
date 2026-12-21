@@ -92,7 +92,8 @@ async def extract(
         from rich.json import JSON
 
         import remora
-        from remora_cli.pipeline.extractor import dict_to_table, extract_queries
+        from remora_cli.pipeline.extractor import extract_queries
+        from remora_cli.ui.table import dict_to_table
 
         console = Console()
         client = remora.Client(network_options=await network.build_options())
