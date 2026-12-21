@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
-
 from cyclopts import App, CycloptsError, validators
 from loguru import logger
 
@@ -16,13 +14,6 @@ from remora_cli.parameters.network import NetworkParameters
 from remora_cli.parameters.query import QueryParameter
 from remora_cli.ui.progress_display import ProgressDisplay
 from remora_cli.ui.rich import CONSOLE
-
-
-class Panel(StrEnum):
-    FILTERS = "Filter"
-    DOWNLOADER = "Download"
-    POST_PROCESS = "Post-process"
-
 
 app = App()
 
