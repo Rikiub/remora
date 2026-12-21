@@ -63,7 +63,7 @@ class MediaExtractor:
                         "Please update your cookies the next time."
                     )
             if proxy := self._session.network_options.proxy:
-                logger.info('Using proxy: "{proxy_url}"', proxy=proxy)
+                logger.info('Using proxy: "{proxy}"', proxy=proxy)
             if impersonate := self._session.network_options.impersonate:
                 logger.info(
                     'Using impersonate target: "{impersonate}"', impersonate=impersonate

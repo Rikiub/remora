@@ -9,7 +9,8 @@ from remora_cli.commands.config import app as config_app
 from remora_cli.commands.download import download
 from remora_cli.commands.extract import extract
 from remora_cli.config import set_config_override
-from remora_cli.parameters import DisplayParameters
+from remora_cli.parameters.display import DisplayParameters
+from remora_cli.parameters.groups import Groups
 from remora_cli.ui.rich import CONSOLE
 
 
@@ -49,21 +50,20 @@ def create() -> App:
     def main(
         *,
         config: Annotated[
-            Path | Literal[False] | None,
+            Path | bool,
             Parameter(
                 help="Path to configuration file.",
                 metavar="PATH",
                 negative="--no-config",
                 show_default=False,
             ),
-        ] = None,
+        ] = True,
     ):
         """Main CLI entrypoint callback."""
         set_config_override(config)
 
-    GROUP = "Subcommands"
-    app.command(download, group=GROUP)
-    app.command(extract, group=GROUP)
+    app.command(download, group=Groups.SUBCOMMANDS)
+    app.command(extract, group=Groups.SUBCOMMANDS)
     app.command(config_app)
 
     return app
