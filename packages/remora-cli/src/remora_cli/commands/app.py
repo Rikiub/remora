@@ -1,12 +1,28 @@
 from collections.abc import Iterable
+from pathlib import Path
+from typing import Annotated, Literal
 
 from cyclopts import App, CycloptsError, CycloptsPanel, Parameter
 from rich import traceback
 
+from remora_cli.commands.config import app as config_app
 from remora_cli.commands.download import download
 from remora_cli.commands.extract import extract
+from remora_cli.config import set_config_override
 from remora_cli.parameters import DisplayParameters
 from remora_cli.ui.rich import CONSOLE
+
+
+def _parse_config(type_, value: str | Path | None) -> Path | Literal[False] | None:
+    if value is None:
+        return None
+    if isinstance(value, Path):
+        return value
+    if isinstance(value, str):
+        if value.lower() in ("false", "no", "off"):
+            return False
+        return Path(value)
+    return value
 
 
 def create() -> App:
@@ -29,9 +45,26 @@ def create() -> App:
     DisplayParameters()
 
     # Create commands
+    @app.meta.default
+    def main(
+        *,
+        config: Annotated[
+            Path | Literal[False] | None,
+            Parameter(
+                help="Path to configuration file.",
+                metavar="PATH",
+                negative="--no-config",
+                show_default=False,
+            ),
+        ] = None,
+    ):
+        """Main CLI entrypoint callback."""
+        set_config_override(config)
+
     GROUP = "Subcommands"
     app.command(download, group=GROUP)
     app.command(extract, group=GROUP)
+    app.command(config_app)
 
     return app
 

@@ -3,7 +3,7 @@ name = "remora-cli"
 version = "3.0.0"
 requires-python = ">=3.11"
 description = "Download any video/audio you want from a simple URL ✨"
-dependencies = ["remora", "rich>=14.0.0", "anyio>=4.12.1", "cyclopts>=5.0.0"]
+dependencies = ["remora", "rich>=14.0.0", "anyio>=4.12.1", "cyclopts>=5.0.0", "tomli-w>=1.0.0"]
 
 [project.optional-dependencies]
 standard = ["remora[standard]"]

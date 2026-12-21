@@ -117,25 +117,39 @@ class NetworkParameters:
     ] = None
 
     async def build_options(self) -> NetworkOptions:
-        if not self.cookies:
-            cookies = None
-        elif isinstance(self.cookies, Path):
-            cookies = Cookies.from_file(self.cookies)
-        else:
-            from remora.cookies import extract_cookies_from_browser
+        from remora_cli.config import load_config
 
-            cookies = await extract_cookies_from_browser(self.cookies)
+        config = load_config().network
+
+        sel_cookies = self.cookies if self.cookies is not None else config.cookies
+        sel_proxy = self.proxy if self.proxy is not None else config.proxy
+        sel_impersonate = (
+            self.impersonate if self.impersonate is not None else config.impersonate
+        )
+
+        if not sel_cookies:
+            cookies = None
+        elif isinstance(sel_cookies, Path):
+            cookies = Cookies.from_file(sel_cookies)
+        elif isinstance(sel_cookies, str) and Path(sel_cookies).is_file():
+            cookies = Cookies.from_file(Path(sel_cookies))
+        else:
+            from typing import cast
+
+            from remora.cookies import BrowserName, extract_cookies_from_browser
+
+            cookies = await extract_cookies_from_browser(cast(BrowserName, sel_cookies))
 
         # Init options
         network = NetworkOptions(
             cookies=cookies,
-            proxy=self.proxy,
+            proxy=sel_proxy,  # type: ignore[arg-type]
         )
 
         # Set as copy to avoid trigger validation again
         network = network.model_copy(
             update={
-                "impersonate": self.impersonate,
+                "impersonate": sel_impersonate,
             }
         )
 

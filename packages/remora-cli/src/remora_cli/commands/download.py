@@ -9,7 +9,6 @@ from typing import Annotated
 from cyclopts import App, CycloptsError, Parameter, validators
 from loguru import logger
 
-from remora.constants import DEFAULT_MEDIA_CONCURRENCY, DEFAULT_TEMPLATE
 from remora.exceptions import FFmpegNotFoundError
 from remora.ffmpeg import get_ffmpeg_dir, validate_ffmpeg_dir
 from remora.models import (
@@ -82,47 +81,47 @@ async def download(
         ),
     ] = None,
     streams: Annotated[
-        bool,
+        bool | None,
         Parameter(
             help="Include or skip streams download; fetch metadata only.",
             group=Panel.FILTERS,
         ),
-    ] = True,
+    ] = None,
     # DOWNLOADER
     output: Annotated[
-        str,
+        str | None,
         Parameter(
             help="Path template for the saved file.",
             short_alias=True,
             metavar="TEMPLATE",
             group=Panel.DOWNLOADER,
-            validator=lambda type, v: validate_template(v),
+            validator=lambda type, v: validate_template(v) if v else None,
         ),
-    ] = DEFAULT_TEMPLATE,
+    ] = None,
     sidecars: Annotated[
-        bool | tuple[SidecarKind, ...],
+        bool | tuple[SidecarKind, ...] | None,
         Parameter(
             help="Which artifacts to write as separate files beside the media.",
             negative=False,
             group=Panel.DOWNLOADER,
         ),
-    ] = False,
+    ] = None,
     skip_existing: Annotated[
-        bool,
+        bool | None,
         Parameter(
             help="Skip downloading if a file with the same name already exists, regardless of extension.",
             group=Panel.DOWNLOADER,
             negative=False,
             negative_alias="--overwrite",
         ),
-    ] = True,
+    ] = None,
     concurrency: Annotated[
-        int,
+        int | None,
         Parameter(
             help="Limit of simultaneous downloads.",
             group=Panel.DOWNLOADER,
         ),
-    ] = DEFAULT_MEDIA_CONCURRENCY,
+    ] = None,
     # POST-PROCESS
     convert: Annotated[
         RichAVContainer | None,
@@ -135,13 +134,13 @@ async def download(
         ),
     ] = None,
     embeds: Annotated[
-        bool | tuple[EmbedKind, ...],
+        bool | tuple[EmbedKind, ...] | None,
         Parameter(
             help="Which artifacts to embed into the media file.",
             negative=False,
             group=Panel.POST_PROCESS,
         ),
-    ] = True,
+    ] = None,
     ffmpeg_location: Annotated[
         Path | None,
         Parameter(
@@ -161,6 +160,7 @@ async def download(
     # Lazy startup
     with CONSOLE.status("Starting[blink]...[/]"):
         import remora
+        from remora_cli.config import load_config
         from remora_cli.pipeline.extractor import extract_queries
 
         try:
@@ -171,20 +171,29 @@ async def download(
             )
             ffmpeg_location = None
 
+        config = load_config()
+        download_options = config.download.model_copy(
+            update={
+                k: v
+                for k, v in {
+                    "output_template": output,
+                    "skip_existing": skip_existing,
+                    "concurrency": concurrency,
+                    "format_type": type,
+                    "quality": quality,
+                    "languages": languages,
+                    "streams": streams,
+                    "embeds": embeds,
+                    "sidecars": sidecars,
+                    "convert_to": convert,
+                    "ffmpeg_location": ffmpeg_location,
+                }.items()
+                if v is not None
+            }
+        )
+
         client = remora.Client(
-            download_options=remora.DownloadOptions(
-                output_template=output,
-                skip_existing=skip_existing,
-                concurrency=concurrency,
-                format_type=type,
-                quality=quality,
-                languages=languages,
-                streams=streams,
-                embeds=embeds,
-                sidecars=sidecars,
-                convert_to=convert,
-                ffmpeg_location=ffmpeg_location,
-            ),
+            download_options=download_options,
             network_options=await network.build_options(),
         )
 
