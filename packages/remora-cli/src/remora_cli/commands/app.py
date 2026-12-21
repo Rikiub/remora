@@ -48,7 +48,10 @@ def create() -> App:
     # Create commands
     @app.meta.default
     def main(
-        *,
+        *tokens: Annotated[
+            str,
+            Parameter(show=False, allow_leading_hyphen=True),
+        ],
         config: Annotated[
             Path | bool,
             Parameter(
@@ -56,11 +59,13 @@ def create() -> App:
                 metavar="PATH",
                 negative="--no-config",
                 show_default=False,
+                group=Groups.CONFIGURATION,
             ),
         ] = True,
     ):
         """Main CLI entrypoint callback."""
         set_config_override(config)
+        return app(tokens)
 
     app.command(download, group=Groups.SUBCOMMANDS)
     app.command(extract, group=Groups.SUBCOMMANDS)
@@ -74,7 +79,7 @@ def run(*tokens: None | str | Iterable[str]):
     app = create()
 
     try:
-        app(*tokens)
+        app.meta(*tokens)
     except CycloptsError as e:
         app.error_console.print(CycloptsPanel(e))
         raise SystemExit(1) from e
