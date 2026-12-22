@@ -9,16 +9,17 @@ import tomli_w
 from loguru import logger
 from pydantic import BaseModel, Field, ValidationError
 
-from remora import NetworkOptions as RemoraNetworkOptions
 from remora.cookies import BrowserName
 from remora.models import Cookies, DownloadOptions
-from remora.path import get_config_dir
+from remora.models import NetworkOptions as RemoraNetworkOptions
 
 __all__ = ["Config", "get_config_path"]
 
 
 def get_config_path() -> Path:
     """Get path to the configuration TOML file."""
+    from remora.path import get_config_dir
+
     return get_config_dir() / "config.toml"
 
 
