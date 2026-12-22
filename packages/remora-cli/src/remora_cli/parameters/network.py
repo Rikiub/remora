@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, get_args
 
-from cyclopts import Parameter, validators
+from cyclopts import CycloptsError, Parameter, validators
 
 from remora.cookies import BrowserName
 from remora.models import (
@@ -87,7 +87,12 @@ class NetworkParameters:
 
                 from remora.cookies import BrowserName, extract_cookies_from_browser
 
-                cookies = await extract_cookies_from_browser(cast(BrowserName, cookies))
+                try:
+                    cookies = await extract_cookies_from_browser(
+                        cast(BrowserName, cookies)
+                    )
+                except (FileNotFoundError, AttributeError) as error:
+                    raise CycloptsError(str(error))
 
         return NetworkOptions(
             cookies=cookies,

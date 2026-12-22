@@ -15,6 +15,12 @@ __all__ = ["apply_overrides"]
 _ModelT = TypeVar("_ModelT", bound=RemoraModel)
 
 
+def _is_mapping_like(value: Any) -> bool:
+    return isinstance(value, (Mapping, BaseModel)) or (
+        is_dataclass(value) and not isinstance(value, type)
+    )
+
+
 def _as_mapping(value: Any) -> Mapping[str, Any]:
     if isinstance(value, Mapping):
         return value
@@ -49,7 +55,7 @@ def apply_overrides(
         value = data[key]
         current = getattr(model, name)
 
-        if isinstance(current, BaseModel) and not isinstance(value, BaseModel):
+        if isinstance(current, BaseModel) and _is_mapping_like(value):
             value = apply_overrides(current, value)
 
         updates[name] = value

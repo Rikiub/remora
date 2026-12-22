@@ -1,28 +1,31 @@
+# ruff: noqa: B008
+
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any, Literal, get_args, get_origin
 
 import tomli_w
-from click import group
 from cyclopts import App, CycloptsError, Parameter
 from loguru import logger
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 from rich.json import JSON
 from rich.syntax import Syntax
 
 from remora.models._base import rgetattr
 from remora_cli.config import (
     Config,
-    _accepted_values,
     get_config_path,
     load_config,
     save_config,
     validate_config,
 )
+from remora_cli.parameters.download import DownloadParameters
 from remora_cli.parameters.groups import Groups
+from remora_cli.parameters.network import NetworkParameters
 from remora_cli.ui.rich import Console, smart_print
 from remora_cli.ui.table import dict_to_table
 
@@ -116,6 +119,23 @@ def show(
             console.print(table)
 
 
+def _changed_data(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    """Return only the keys in `new` that differ from `old`."""
+    changed: dict[str, Any] = {}
+
+    for key, value in new.items():
+        previous = old.get(key)
+
+        if isinstance(value, dict) and isinstance(previous, dict):
+            nested = _changed_data(previous, value)
+            if nested:
+                changed[key] = nested
+        elif previous != value:
+            changed[key] = value
+
+    return changed
+
+
 def _field_annotation(key: str) -> tuple[list[str], Any]:
     """Return the key path and model field annotation."""
     parts = key.split(".")
@@ -146,66 +166,43 @@ def _field_annotation(key: str) -> tuple[list[str], Any]:
     return parts, annotation
 
 
-def _parse_value(annotation: Any, raw: str) -> Any:
-    """Parse a CLI string into the type of a config field."""
-    adapter = TypeAdapter(annotation)
-    first_error: ValidationError | None = None
-    try:
-        return adapter.validate_python(raw)
-    except ValidationError as exc:
-        first_error = exc
-
-    try:
-        return adapter.validate_python([part.strip() for part in raw.split(",")])
-    except ValidationError:
-        pass
-
-    stripped = raw.strip()
-    if stripped.startswith(("[", "{")):
-        try:
-            return adapter.validate_python(json.loads(stripped))
-        except (ValueError, ValidationError):
-            pass
-
-    msg = first_error.errors()[0]["msg"] if first_error else "Invalid value"
-    raise CycloptsError(f"Invalid value '{raw}': {msg}")
+@Parameter(name="*", negative_iterable="")
+@dataclass(slots=True)
+class ConfigParameters:
+    download: Annotated[
+        DownloadParameters | None,
+        Parameter(group="Download"),
+    ] = None
+    network: Annotated[
+        NetworkParameters | None,
+        Parameter(group="Network"),
+    ] = None
 
 
 @app.command(name="set", group=Panel.INTERACTIVE)
-def set_value(key: str, value: str):
-    """Set a configuration value.
-
-    Use dotted keys like 'download.concurrency' or 'network.impersonate'.
-    """
-    parts, annotation = _field_annotation(key)
-    parsed = _parse_value(annotation, value)
+async def set_value(*, parameters: ConfigParameters = ConfigParameters()):
+    """Set configuration options from CLI parameters."""
 
     config = load_config()
-    data = config.model_dump(mode="json", exclude_none=True)
-    target = data
-    for part in parts[:-1]:
-        child = target.get(part)
-        if not isinstance(child, dict):
-            child = {}
-            target[part] = child
-        target = child
-    target[parts[-1]] = parsed
+    before = config.model_dump(mode="json", exclude_none=True)
 
     try:
-        config = validate_config(data)
+        if parameters.download:
+            config.download = await parameters.download.build_options(config.download)
+        if parameters.network:
+            config.network = await parameters.network.build_options(config.network)
     except ValidationError as exc:
         for error in exc.errors():
-            loc = error["loc"]
-            field = ".".join(str(part) for part in loc)
-            msg = error["msg"]
-            accepted = _accepted_values(loc)
-            if accepted and not all(item in msg for item in accepted):
-                msg = f"{msg}. Accepted values: {', '.join(accepted)}"
-            logger.error("Invalid config value at '{}': {}", field, msg)
-        raise CycloptsError(f"Could not set '{key}' to '{value}'.") from exc
+            raise CycloptsError(
+                f"Invalid config value at {error['loc']}: {error['msg']}"
+            ) from exc
 
     save_config(config)
-    logger.success(f"Set {key} = {value}")
+
+    after = config.model_dump(mode="json", exclude_none=True)
+    changed = _changed_data(before, after)
+
+    return dict_to_table(changed) if changed else None
 
 
 @app.command(name="get", group=Panel.INTERACTIVE)
