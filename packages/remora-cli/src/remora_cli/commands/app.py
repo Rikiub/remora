@@ -44,7 +44,7 @@ def create() -> App:
             Path | bool,
             Parameter(
                 help="Path to configuration file.",
-                metavar="",
+                metavar="PATH",
                 group=Groups.CONFIGURATION,
             ),
         ] = config_path,
