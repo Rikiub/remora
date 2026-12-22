@@ -6,7 +6,11 @@ from typing import Annotated
 
 from cyclopts import Parameter, validators
 
-from remora.constants import DEFAULT_LANGUAGE, DEFAULT_TEMPLATE
+from remora.constants import (
+    DEFAULT_LANGUAGE,
+    DEFAULT_MEDIA_CONCURRENCY,
+    DEFAULT_TEMPLATE,
+)
 from remora.ffmpeg import validate_ffmpeg_dir
 from remora.models import (
     AVContainer,
@@ -41,7 +45,7 @@ class Panel(StrEnum):
 @dataclass(slots=True)
 class DownloadParameters:
     # FILTER
-    format: Annotated[
+    type: Annotated[
         AVContainerFormat | None,
         Parameter(
             help="Stream type to prioritize. Defaults to best available.",
@@ -86,29 +90,29 @@ class DownloadParameters:
         ),
     ] = DEFAULT_TEMPLATE
     sidecars: Annotated[
-        bool | tuple[SidecarKind, ...] | None,
+        bool | tuple[SidecarKind, ...],
         Parameter(
             help="Which artifacts to write as separate files beside the media.",
             negative=False,
             group=Panel.DOWNLOADER,
         ),
-    ] = None
+    ] = False
     skip_existing: Annotated[
-        bool | None,
+        bool,
         Parameter(
             help="Skip downloading if a file with the same name already exists, regardless of extension.",
             group=Panel.DOWNLOADER,
             negative=False,
             negative_alias="--overwrite",
         ),
-    ] = None
+    ] = True
     concurrency: Annotated[
         int | None,
         Parameter(
             help="Limit of simultaneous downloads.",
             group=Panel.DOWNLOADER,
         ),
-    ] = None
+    ] = DEFAULT_MEDIA_CONCURRENCY
     # POST-PROCESS
     convert: Annotated[
         RichAVContainer | AVContainer | None,
@@ -121,13 +125,13 @@ class DownloadParameters:
         ),
     ] = None
     embeds: Annotated[
-        bool | tuple[EmbedKind, ...] | None,
+        bool | tuple[EmbedKind, ...],
         Parameter(
             help="Which artifacts to embed into the media file.",
             negative=False,
             group=Panel.POST_PROCESS,
         ),
-    ] = None
+    ] = True
     ffmpeg_location: Annotated[
         StrPath | None,
         Parameter(
@@ -142,8 +146,8 @@ class DownloadParameters:
     async def build_options(self) -> DownloadOptions:
         data = asdict(self)
         data |= {
-            "output_template": self.output,
-            "format_type": self.format,
+            "format_type": self.type,
             "convert_to": self.convert,
+            "output_template": self.output,
         }
         return DownloadOptions(**data)
