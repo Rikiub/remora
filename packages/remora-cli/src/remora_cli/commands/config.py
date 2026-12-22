@@ -38,10 +38,11 @@ app = App(
 
 
 class Panel(StrEnum):
+    HANDLER = "Handler"
     INTERACTIVE = "Interactive"
 
 
-@app.command
+@app.command(group=Panel.HANDLER)
 def init(
     *,
     force: Annotated[
@@ -67,13 +68,13 @@ def init(
     logger.success(f"Successfully initialized configuration at {config_path}")
 
 
-@app.command
+@app.command(group=Panel.HANDLER)
 def path():
     """Show configuration file path."""
     print(get_config_path())
 
 
-@app.command
+@app.command(group=Panel.HANDLER)
 def show(
     *,
     format: Annotated[
@@ -118,6 +119,17 @@ def show(
             smart_print(table)
         else:
             console.print(table)
+
+
+def _nested_value(key: str, value: Any) -> dict[str, Any]:
+    """Build a nested dict for a dotted key path."""
+    parts = key.split(".")
+    result: dict[str, Any] = {}
+    current = result
+    for part in parts[:-1]:
+        current = current.setdefault(part, {})
+    current[parts[-1]] = value
+    return result
 
 
 def _changed_data(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
@@ -207,23 +219,11 @@ async def set_value(*, parameters: ConfigParameters = ConfigParameters()):
 
 
 @app.command(name="get", group=Panel.INTERACTIVE)
-def get_value(key: str):
+def get_value(*, key: str):
     """Get a configuration value."""
     _field_annotation(key)
     value = rgetattr(load_config(), key)
-
-    if value is None:
-        print()
-    elif isinstance(value, bool):
-        print("true" if value else "false")
-    elif isinstance(value, tuple):
-        print(",".join(str(item) for item in value))
-    elif isinstance(value, (str, int, float, Path)):
-        print(value)
-    elif hasattr(value, "model_dump"):
-        print(json.dumps(value.model_dump(mode="json")))
-    else:
-        print(json.dumps(value, default=str))
+    return dict_to_table(_nested_value(key, value))
 
 
 @app.command(name="unset", group=Panel.INTERACTIVE)
@@ -231,8 +231,11 @@ def unset_value(key: str):
     """Reset a configuration value to its default."""
     parts, _ = _field_annotation(key)
     config = load_config()
+
+    value = rgetattr(config, key)
     data = config.model_dump(mode="json", exclude_none=True)
     target = data
+
     for part in parts[:-1]:
         child = target.get(part)
         if not isinstance(child, dict):
@@ -247,4 +250,5 @@ def unset_value(key: str):
     del target[parts[-1]]
     config = validate_config(data)
     save_config(config)
-    logger.success(f"Unset {key}")
+
+    return dict_to_table(_nested_value(key, value))
