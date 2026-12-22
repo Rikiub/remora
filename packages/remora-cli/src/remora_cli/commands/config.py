@@ -1,23 +1,22 @@
-# ruff: noqa: B008
-
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
 from typing import Annotated, Any, Literal, get_args, get_origin
 
 import tomli_w
 from cyclopts import App, CycloptsError, Parameter
 from loguru import logger
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 from rich.json import JSON
 from rich.syntax import Syntax
+from rich.text import Text
 
 from remora.models._base import rgetattr
 from remora_cli.config import (
     Config,
+    _accepted_values,
     get_config_path,
     load_config,
     save_config,
@@ -25,7 +24,6 @@ from remora_cli.config import (
 )
 from remora_cli.parameters.download import DownloadParameters
 from remora_cli.parameters.groups import Groups
-from remora_cli.parameters.helpers import apply_overrides
 from remora_cli.parameters.network import NetworkParameters
 from remora_cli.ui.rich import Console, smart_print
 from remora_cli.ui.table import dict_to_table
@@ -192,34 +190,83 @@ class ConfigParameters:
     ] = None
 
 
+def _parse_value(annotation: Any, raw: str) -> Any:
+    """Parse a CLI string into the type of a config field."""
+    adapter = TypeAdapter(annotation)
+    first_error: ValidationError | None = None
+    try:
+        return adapter.validate_python(raw)
+    except ValidationError as exc:
+        first_error = exc
+
+    try:
+        return adapter.validate_python([part.strip() for part in raw.split(",")])
+    except ValidationError:
+        pass
+
+    stripped = raw.strip()
+    if stripped.startswith(("[", "{")):
+        try:
+            return adapter.validate_python(json.loads(stripped))
+        except (ValueError, ValidationError):
+            pass
+
+    msg = first_error.errors()[0]["msg"] if first_error else "Invalid value"
+    raise CycloptsError(f"Invalid value '{raw}': {msg}")
+
+
 @app.command(name="set", group=Panel.INTERACTIVE)
-async def set_value(*, parameters: ConfigParameters = ConfigParameters()):
-    """Set configuration options from CLI parameters."""
+def set_value(key: str, value: str):
+    """Set a configuration value.
+
+    Use dotted keys like 'download.concurrency' or 'network.impersonate'.
+    """
+    parts, annotation = _field_annotation(key)
+    parsed = _parse_value(annotation, value)
 
     config = load_config()
     before = config.model_dump(mode="json", exclude_none=True)
 
+    data = config.model_dump(mode="json", exclude_none=True)
+    target = data
+
+    for part in parts[:-1]:
+        child = target.get(part)
+        if not isinstance(child, dict):
+            child = {}
+            target[part] = child
+        target = child
+    target[parts[-1]] = parsed
+
     try:
-        if parameters.download:
-            config.download = await parameters.download.build_options(config.download)
-        if parameters.network:
-            config.network = apply_overrides(config.network, parameters.network)
+        config = validate_config(data)
     except ValidationError as exc:
         for error in exc.errors():
-            raise CycloptsError(
-                f"Invalid config value at {error['loc']}: {error['msg']}"
-            ) from exc
+            loc = error["loc"]
+            field = ".".join(str(part) for part in loc)
+            msg = error["msg"]
+
+            accepted = _accepted_values(loc)
+            if accepted and not all(item in msg for item in accepted):
+                msg = f"{msg}. Accepted values: [cyan]{', '.join(accepted)}[/]."
+
+        raise CycloptsError(
+            Text.from_markup(f'Invalid config value at "[red]{field}[/]": {msg}')
+        ) from exc
 
     save_config(config)
 
     after = config.model_dump(mode="json", exclude_none=True)
     changed = _changed_data(before, after)
 
-    return dict_to_table(changed) if changed else None
+    if changed:
+        return dict_to_table(changed)
+
+    logger.info("'{key}' is already set to '{value}'.", key=key, value=value)
 
 
 @app.command(name="get", group=Panel.INTERACTIVE)
-def get_value(*, key: str):
+def get_value(key: str):
     """Get a configuration value."""
     _field_annotation(key)
     value = rgetattr(load_config(), key)
