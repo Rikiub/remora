@@ -7,7 +7,6 @@ from typing import Annotated, get_args
 from cyclopts import CycloptsError, Parameter, validators
 from pydantic import AnyUrl
 
-from remora.constants import DEFAULT_IMPERSONATE_TARGET
 from remora.cookies import BrowserName
 from remora.models import (
     Cookies,
@@ -65,7 +64,7 @@ class NetworkParameters:
             metavar="BROWSER",
             validator=lambda type, v: validate_impersonate_target(v) if v else None,
         ),
-    ] = DEFAULT_IMPERSONATE_TARGET
+    ] = None
 
     async def build_options(self) -> NetworkOptions:
         cookies = self.cookies
