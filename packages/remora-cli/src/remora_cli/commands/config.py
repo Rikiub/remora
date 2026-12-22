@@ -13,13 +13,7 @@ from rich.syntax import Syntax
 from rich.text import Text
 
 from remora.models._base import rgetattr
-from remora_cli.config import (
-    Config,
-    _accepted_values,
-    get_config_path,
-    load_config,
-    save_config,
-)
+from remora_cli.config import Config, _accepted_values, get_config_path
 from remora_cli.parameters.groups import Groups
 from remora_cli.ui.rich import Console, smart_print
 from remora_cli.ui.table import dict_to_table
@@ -56,8 +50,7 @@ def init(
         )
         return
 
-    save_config(Config())
-
+    Config().save()
     logger.success(f"Successfully initialized configuration at {config_path}")
 
 
@@ -85,8 +78,7 @@ def show(
     if not format:
         sel_format = "table" if console.is_terminal else "json"
 
-    config = load_config()
-    data = config.model_dump(mode="json", exclude_none=True)
+    data = Config.load().model_dump(mode="json", exclude_none=True)
 
     if sel_format == "json":
         json_str = json.dumps(data, indent=2)
@@ -206,7 +198,7 @@ def set_value(key: str, value: str):
     parts, annotation = _field_annotation(key)
     parsed = _parse_value(annotation, value)
 
-    config = load_config()
+    config = Config.load()
     before = config.model_dump(mode="json", exclude_none=True)
 
     data = config.model_dump(mode="json", exclude_none=True)
@@ -236,8 +228,7 @@ def set_value(key: str, value: str):
             Text.from_markup(f'Invalid config value at "[red]{field}[/]": {msg}')
         ) from exc
 
-    save_config(config)
-
+    config.save()
     after = config.model_dump(mode="json", exclude_none=True)
     changed = _changed_data(before, after)
 
@@ -251,7 +242,7 @@ def set_value(key: str, value: str):
 def get_value(key: str):
     """Get a configuration value."""
     _field_annotation(key)
-    value = rgetattr(load_config(), key)
+    value = rgetattr(Config.load(), key)
     return dict_to_table(_nested_value(key, value))
 
 
@@ -259,7 +250,7 @@ def get_value(key: str):
 def unset_value(key: str):
     """Reset a configuration value to its default."""
     parts, _ = _field_annotation(key)
-    config = load_config()
+    config = Config.load()
 
     value = rgetattr(config, key)
     data = config.model_dump(mode="json", exclude_none=True)
@@ -277,7 +268,6 @@ def unset_value(key: str):
         return
 
     del target[parts[-1]]
-    config = Config.model_validate(data)
-    save_config(config)
+    Config.model_validate(data).save()
 
     logger.success("'{key}' removed succesful.", key=key, value=value)

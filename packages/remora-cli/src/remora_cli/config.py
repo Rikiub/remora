@@ -14,7 +14,7 @@ from remora.cookies import BrowserName
 from remora.models import Cookies, DownloadOptions
 from remora.path import get_config_dir
 
-__all__ = ["Config", "get_config_path", "load_config", "save_config"]
+__all__ = ["Config", "get_config_path"]
 
 
 def get_config_path() -> Path:
@@ -33,6 +33,50 @@ class Config(BaseModel):
 
     download: DownloadOptions = Field(default_factory=DownloadOptions)
     network: NetworkOptions = Field(default_factory=NetworkOptions)
+
+    @classmethod
+    @cache
+    def load(cls) -> Config:
+        """Load configuration from disk, returning default config if missing or invalid."""
+        path = get_config_path()
+        if not path.is_file():
+            return cls()
+
+        try:
+            raw = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError) as exc:
+            logger.warning("Could not read config file '{}': {}", path, exc)
+            return cls()
+
+        try:
+            config = cls.model_validate(raw)
+        except ValidationError as exc:
+            for error in exc.errors():
+                loc = error["loc"]
+                field = ".".join(str(part) for part in loc)
+
+                msg = error["msg"]
+                accepted = _accepted_values(loc)
+
+                if accepted and not all(value in msg for value in accepted):
+                    msg = f"{msg}. Accepted values: {', '.join(accepted)}"
+
+                logger.warning("Invalid config value at '{}': {}", field, msg)
+                _invalidate_field(raw, loc)
+            try:
+                config = cls.model_validate(raw)
+            except (OSError, ValueError, TypeError, ValidationError):
+                config = cls()
+
+        return config
+
+    def save(self) -> None:
+        """Save configuration to disk."""
+        path = get_config_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        data = self.model_dump(mode="json", exclude_none=True)
+        path.write_text(tomli_w.dumps(data), encoding="utf-8")
 
 
 def _collect_literals(annotation: Any) -> list[str]:
@@ -85,50 +129,3 @@ def _invalidate_field(data: dict[str, Any], loc: tuple[Any, ...]) -> None:
 
     if isinstance(target, dict):
         target[loc[-1]] = None
-
-
-@cache
-def load_config() -> Config:
-    """Load configuration from disk, returning default config if missing or invalid."""
-    path = get_config_path()
-    if not path.is_file():
-        return Config()
-
-    try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError) as exc:
-        logger.warning("Could not read config file '{}': {}", path, exc)
-        return Config()
-
-    try:
-        config = Config.model_validate(raw)
-    except ValidationError as exc:
-        for error in exc.errors():
-            loc = error["loc"]
-            field = ".".join(str(part) for part in loc)
-
-            msg = error["msg"]
-            accepted = _accepted_values(loc)
-
-            if accepted and not all(value in msg for value in accepted):
-                msg = f"{msg}. Accepted values: {', '.join(accepted)}"
-
-            logger.warning("Invalid config value at '{}': {}", field, msg)
-            _invalidate_field(raw, loc)
-        try:
-            config = Config.model_validate(raw)
-        except (OSError, ValueError, TypeError, ValidationError):
-            config = Config()
-
-    return config
-
-
-def save_config(config: Config) -> None:
-    """Save configuration to disk."""
-    path = get_config_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    data = config.model_dump(mode="json", exclude_none=True)
-    path.write_text(tomli_w.dumps(data), encoding="utf-8")
-
-    load_config.cache_clear()  # Clear outdated config

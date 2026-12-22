@@ -6,7 +6,6 @@ import cyclopts
 from cyclopts import App, CycloptsError, CycloptsPanel, Parameter
 from rich import traceback
 
-from remora.path import get_config_dir
 from remora_cli.commands.config import app as config_app
 from remora_cli.commands.download import download
 from remora_cli.commands.extract import extract
