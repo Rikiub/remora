@@ -36,16 +36,18 @@ class Config(BaseModel):
 
     @classmethod
     @cache
-    def load(cls) -> Config:
+    def load(cls, config_file: Path | None = None) -> Config:
         """Load configuration from disk, returning default config if missing or invalid."""
-        path = get_config_path()
-        if not path.is_file():
-            return cls()
+
+        if not config_file:
+            config_file = get_config_path()
+            if not config_file.is_file():
+                return cls()
 
         try:
-            raw = tomllib.loads(path.read_text(encoding="utf-8"))
+            raw = tomllib.loads(config_file.read_text(encoding="utf-8"))
         except (OSError, ValueError, TypeError) as exc:
-            logger.warning("Could not read config file '{}': {}", path, exc)
+            logger.warning("Could not read config file '{}': {}", config_file, exc)
             return cls()
 
         try:
