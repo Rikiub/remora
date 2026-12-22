@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Annotated, get_args
 
 from cyclopts import CycloptsError, Parameter, validators
+from pydantic import AnyUrl
 
 from remora.cookies import BrowserName
 from remora.models import (
@@ -13,9 +14,11 @@ from remora.models import (
     NetworkOptions,
     validate_impersonate_target,
 )
+from remora_cli.config import load_config
 from remora_cli.parameters.helpers import apply_overrides
 
 _BROWSER_NAMES = get_args(BrowserName)
+_CONFIG = load_config().network
 
 
 def _validate_cookies(type_, value):
@@ -49,14 +52,14 @@ class NetworkParameters:
             metavar="FILE|BROWSER",
             validator=_validate_cookies,
         ),
-    ] = None
+    ] = _CONFIG.cookies  # ty: ignore[invalid-assignment]
     proxy: Annotated[
-        str | None,
+        AnyUrl | None,
         Parameter(
             help="HTTP/HTTPS/SOCKS5 proxy URL.",
             metavar="URL",
         ),
-    ] = None
+    ] = _CONFIG.proxy
     impersonate: Annotated[
         ImpersonateClient | str | None,
         Parameter(
@@ -64,7 +67,7 @@ class NetworkParameters:
             metavar="BROWSER",
             validator=lambda type, v: validate_impersonate_target(v) if v else None,
         ),
-    ] = None
+    ] = _CONFIG.impersonate
 
     async def build_options(
         self, network_config: NetworkOptions | None = None
@@ -83,14 +86,10 @@ class NetworkParameters:
             elif isinstance(cookies, str) and Path(cookies).is_file():
                 cookies = Cookies.from_file(Path(cookies))
             else:
-                from typing import cast
-
-                from remora.cookies import BrowserName, extract_cookies_from_browser
+                from remora.cookies import extract_cookies_from_browser
 
                 try:
-                    cookies = await extract_cookies_from_browser(
-                        cast(BrowserName, cookies)
-                    )
+                    cookies = await extract_cookies_from_browser(cookies)
                 except (FileNotFoundError, AttributeError) as error:
                     raise CycloptsError(str(error))
 

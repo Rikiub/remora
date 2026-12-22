@@ -2,13 +2,13 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
 from typing import Annotated
 
 from cyclopts import Parameter, validators
 
 from remora.ffmpeg import validate_ffmpeg_dir
 from remora.models import (
+    AVContainer,
     AVContainerFormat,
     DownloadOptions,
     EmbedKind,
@@ -16,8 +16,12 @@ from remora.models import (
     SidecarKind,
     StreamQuality,
 )
+from remora.models.types import StrPath
 from remora.template import validate_template
+from remora_cli.config import load_config
 from remora_cli.parameters.helpers import apply_overrides
+
+_CONFIG = load_config().download
 
 
 def _validate_ffmpeg(type_, value):
@@ -49,7 +53,7 @@ class DownloadParameters:
             show_default=False,
             group=Panel.FILTERS,
         ),
-    ] = None
+    ] = _CONFIG.format_type
     quality: Annotated[
         int | StreamQuality | None,
         Parameter(
@@ -58,7 +62,7 @@ class DownloadParameters:
             short_alias=True,
             group=Panel.FILTERS,
         ),
-    ] = None
+    ] = _CONFIG.quality
     languages: Annotated[
         tuple[str, ...] | None,
         Parameter(
@@ -66,17 +70,17 @@ class DownloadParameters:
             negative=False,
             group=Panel.FILTERS,
         ),
-    ] = None
+    ] = _CONFIG.languages
     streams: Annotated[
         bool | None,
         Parameter(
             help="Include or skip streams download; fetch metadata only.",
             group=Panel.FILTERS,
         ),
-    ] = None
+    ] = _CONFIG.streams
     # DOWNLOADER
     output_template: Annotated[
-        str | None,
+        StrPath | None,
         Parameter(
             name="output",
             help="Path template for the saved file.",
@@ -85,7 +89,7 @@ class DownloadParameters:
             group=Panel.DOWNLOADER,
             validator=lambda type, v: validate_template(v) if v else None,
         ),
-    ] = None
+    ] = _CONFIG.output_template
     sidecars: Annotated[
         bool | tuple[SidecarKind, ...] | None,
         Parameter(
@@ -93,7 +97,7 @@ class DownloadParameters:
             negative=False,
             group=Panel.DOWNLOADER,
         ),
-    ] = None
+    ] = _CONFIG.sidecars
     skip_existing: Annotated[
         bool | None,
         Parameter(
@@ -102,17 +106,17 @@ class DownloadParameters:
             negative=False,
             negative_alias="--overwrite",
         ),
-    ] = None
+    ] = _CONFIG.skip_existing
     concurrency: Annotated[
         int | None,
         Parameter(
             help="Limit of simultaneous downloads.",
             group=Panel.DOWNLOADER,
         ),
-    ] = None
+    ] = _CONFIG.concurrency
     # POST-PROCESS
     convert_to: Annotated[
-        RichAVContainer | None,
+        RichAVContainer | AVContainer | None,
         Parameter(
             name="convert",
             help="Remux or recode the downloaded file into a specific container.",
@@ -121,7 +125,7 @@ class DownloadParameters:
             show_default=False,
             group=Panel.POST_PROCESS,
         ),
-    ] = None
+    ] = _CONFIG.convert_to
     embeds: Annotated[
         bool | tuple[EmbedKind, ...] | None,
         Parameter(
@@ -129,9 +133,9 @@ class DownloadParameters:
             negative=False,
             group=Panel.POST_PROCESS,
         ),
-    ] = None
+    ] = _CONFIG.embeds
     ffmpeg_location: Annotated[
-        Path | None,
+        StrPath | None,
         Parameter(
             help="FFmpeg and FFprobe executable directory to use.",
             metavar="DIRECTORY",
@@ -139,13 +143,11 @@ class DownloadParameters:
             group=Panel.POST_PROCESS,
             validator=_validate_ffmpeg,
         ),
-    ] = None
+    ] = _CONFIG.ffmpeg_location
 
     async def build_options(
         self, download_config: DownloadOptions | None = None
     ) -> DownloadOptions:
-        from remora_cli.config import load_config
-
         if not download_config:
             download_config = load_config().download
 

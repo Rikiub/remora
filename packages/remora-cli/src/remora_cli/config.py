@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tomllib
+from functools import cache
 from pathlib import Path
 from typing import Annotated, Any, Literal, get_args, get_origin
 
@@ -151,6 +152,7 @@ def _invalidate_field(data: dict[str, Any], loc: tuple[Any, ...]) -> None:
         target[loc[-1]] = None
 
 
+@cache
 def load_config() -> Config:
     """Load configuration from disk, returning default config if missing or invalid."""
     if _config_override is False:
@@ -186,7 +188,6 @@ def load_config() -> Config:
         except (OSError, ValueError, TypeError):
             config = Config.defaults()
 
-    logger.debug("Config loaded")
     return config
 
 
@@ -197,3 +198,5 @@ def save_config(config: Config) -> None:
 
     data = config.model_dump(mode="json", exclude_none=True)
     path.write_text(tomli_w.dumps(data), encoding="utf-8")
+
+    load_config.cache_clear()  # Clear outdated config
