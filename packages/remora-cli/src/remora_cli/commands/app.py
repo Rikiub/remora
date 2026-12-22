@@ -10,6 +10,7 @@ from remora.path import get_config_dir
 from remora_cli.commands.config import app as config_app
 from remora_cli.commands.download import download
 from remora_cli.commands.extract import extract
+from remora_cli.config import get_config_path
 from remora_cli.parameters.display import DisplayParameters
 from remora_cli.parameters.groups import Groups
 from remora_cli.ui.rich import CONSOLE
@@ -35,7 +36,7 @@ def create() -> App:
     DisplayParameters()
 
     # Config file
-    config_dir = get_config_dir() / "config.toml"
+    config_path = get_config_path()
 
     @app.meta.default
     def main(
@@ -47,11 +48,11 @@ def create() -> App:
                 metavar="",
                 group=Groups.CONFIGURATION,
             ),
-        ] = config_dir,
+        ] = config_path,
     ):
         if config:
             app.config = cyclopts.config.Toml(
-                config if isinstance(config, Path) else config_dir,
+                config if isinstance(config, Path) else config_path,
                 search_parents=True,
             )
         else:

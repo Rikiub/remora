@@ -9,7 +9,6 @@ dependencies = [
     "anyio>=4.12.1",
     "cyclopts>=5.0.0",
     "tomli-w>=1.0.0",
-    "pydantic-settings>=2.0.0",
 ]
 
 [project.optional-dependencies]

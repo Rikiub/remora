@@ -45,9 +45,10 @@ class Panel(StrEnum):
 @dataclass(slots=True)
 class DownloadParameters:
     # FILTER
-    type: Annotated[
+    format_type: Annotated[
         AVContainerFormat | None,
         Parameter(
+            alias="type",
             help="Stream type to prioritize. Defaults to best available.",
             short_alias=True,
             show_default=False,
@@ -79,9 +80,10 @@ class DownloadParameters:
         ),
     ] = True
     # DOWNLOADER
-    output: Annotated[
+    output_template: Annotated[
         StrPath,
         Parameter(
+            alias="output",
             help="Path template for the saved file.",
             short_alias=True,
             metavar="TEMPLATE",
@@ -114,9 +116,10 @@ class DownloadParameters:
         ),
     ] = DEFAULT_MEDIA_CONCURRENCY
     # POST-PROCESS
-    convert: Annotated[
+    convert_to: Annotated[
         RichAVContainer | AVContainer | None,
         Parameter(
+            alias="convert",
             help="Remux or recode the downloaded file into a specific container.",
             metavar="CONTAINER",
             short_alias=True,
@@ -144,10 +147,4 @@ class DownloadParameters:
     ] = None
 
     async def build_options(self) -> DownloadOptions:
-        data = asdict(self)
-        data |= {
-            "format_type": self.type,
-            "convert_to": self.convert,
-            "output_template": self.output,
-        }
-        return DownloadOptions(**data)
+        return DownloadOptions(**asdict(self))

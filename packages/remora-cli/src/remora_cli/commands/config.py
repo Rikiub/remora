@@ -19,7 +19,6 @@ from remora_cli.config import (
     get_config_path,
     load_config,
     save_config,
-    validate_config,
 )
 from remora_cli.parameters.groups import Groups
 from remora_cli.ui.rich import Console, smart_print
@@ -57,8 +56,7 @@ def init(
         )
         return
 
-    config = Config.defaults()
-    save_config(config)
+    save_config(Config())
 
     logger.success(f"Successfully initialized configuration at {config_path}")
 
@@ -223,7 +221,7 @@ def set_value(key: str, value: str):
     target[parts[-1]] = parsed
 
     try:
-        config = validate_config(data)
+        config = Config.model_validate(data)
     except ValidationError as exc:
         for error in exc.errors():
             loc = error["loc"]
@@ -279,7 +277,7 @@ def unset_value(key: str):
         return
 
     del target[parts[-1]]
-    config = validate_config(data)
+    config = Config.model_validate(data)
     save_config(config)
 
     logger.success("'{key}' removed succesful.", key=key, value=value)
