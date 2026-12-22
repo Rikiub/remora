@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Any, Literal, get_args, get_origin
 
@@ -22,9 +21,7 @@ from remora_cli.config import (
     save_config,
     validate_config,
 )
-from remora_cli.parameters.download import DownloadParameters
 from remora_cli.parameters.groups import Groups
-from remora_cli.parameters.network import NetworkParameters
 from remora_cli.ui.rich import Console, smart_print
 from remora_cli.ui.table import dict_to_table
 
@@ -177,19 +174,6 @@ def _field_annotation(key: str) -> tuple[list[str], Any]:
     return parts, annotation
 
 
-@Parameter(name="*", negative_iterable="")
-@dataclass(slots=True)
-class ConfigParameters:
-    download: Annotated[
-        DownloadParameters | None,
-        Parameter(group="Download"),
-    ] = None
-    network: Annotated[
-        NetworkParameters | None,
-        Parameter(group="Network"),
-    ] = None
-
-
 def _parse_value(annotation: Any, raw: str) -> Any:
     """Parse a CLI string into the type of a config field."""
     adapter = TypeAdapter(annotation)
@@ -298,4 +282,4 @@ def unset_value(key: str):
     config = validate_config(data)
     save_config(config)
 
-    return dict_to_table(_nested_value(key, value))
+    logger.success("'{key}' removed succesful.", key=key, value=value)
