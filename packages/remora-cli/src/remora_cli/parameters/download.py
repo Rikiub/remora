@@ -1,11 +1,12 @@
 """Reusable option groups shared across commands."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import Annotated
 
 from cyclopts import Parameter, validators
 
+from remora.constants import DEFAULT_LANGUAGE, DEFAULT_TEMPLATE
 from remora.ffmpeg import validate_ffmpeg_dir
 from remora.models import (
     AVContainer,
@@ -18,10 +19,6 @@ from remora.models import (
 )
 from remora.models.types import StrPath
 from remora.template import validate_template
-from remora_cli.config import load_config
-from remora_cli.parameters.helpers import apply_overrides
-
-_CONFIG = load_config().download
 
 
 def _validate_ffmpeg(type_, value):
@@ -44,16 +41,15 @@ class Panel(StrEnum):
 @dataclass(slots=True)
 class DownloadParameters:
     # FILTER
-    format_type: Annotated[
+    format: Annotated[
         AVContainerFormat | None,
         Parameter(
-            name="format",
             help="Stream type to prioritize. Defaults to best available.",
             short_alias=True,
             show_default=False,
             group=Panel.FILTERS,
         ),
-    ] = _CONFIG.format_type
+    ] = None
     quality: Annotated[
         int | StreamQuality | None,
         Parameter(
@@ -62,7 +58,7 @@ class DownloadParameters:
             short_alias=True,
             group=Panel.FILTERS,
         ),
-    ] = _CONFIG.quality
+    ] = None
     languages: Annotated[
         tuple[str, ...] | None,
         Parameter(
@@ -70,26 +66,25 @@ class DownloadParameters:
             negative=False,
             group=Panel.FILTERS,
         ),
-    ] = _CONFIG.languages
+    ] = (DEFAULT_LANGUAGE,)
     streams: Annotated[
-        bool | None,
+        bool,
         Parameter(
             help="Include or skip streams download; fetch metadata only.",
             group=Panel.FILTERS,
         ),
-    ] = _CONFIG.streams
+    ] = True
     # DOWNLOADER
-    output_template: Annotated[
-        StrPath | None,
+    output: Annotated[
+        StrPath,
         Parameter(
-            name="output",
             help="Path template for the saved file.",
             short_alias=True,
             metavar="TEMPLATE",
             group=Panel.DOWNLOADER,
             validator=lambda type, v: validate_template(v) if v else None,
         ),
-    ] = _CONFIG.output_template
+    ] = DEFAULT_TEMPLATE
     sidecars: Annotated[
         bool | tuple[SidecarKind, ...] | None,
         Parameter(
@@ -97,7 +92,7 @@ class DownloadParameters:
             negative=False,
             group=Panel.DOWNLOADER,
         ),
-    ] = _CONFIG.sidecars
+    ] = None
     skip_existing: Annotated[
         bool | None,
         Parameter(
@@ -106,26 +101,25 @@ class DownloadParameters:
             negative=False,
             negative_alias="--overwrite",
         ),
-    ] = _CONFIG.skip_existing
+    ] = None
     concurrency: Annotated[
         int | None,
         Parameter(
             help="Limit of simultaneous downloads.",
             group=Panel.DOWNLOADER,
         ),
-    ] = _CONFIG.concurrency
+    ] = None
     # POST-PROCESS
-    convert_to: Annotated[
+    convert: Annotated[
         RichAVContainer | AVContainer | None,
         Parameter(
-            name="convert",
             help="Remux or recode the downloaded file into a specific container.",
             metavar="CONTAINER",
             short_alias=True,
             show_default=False,
             group=Panel.POST_PROCESS,
         ),
-    ] = _CONFIG.convert_to
+    ] = None
     embeds: Annotated[
         bool | tuple[EmbedKind, ...] | None,
         Parameter(
@@ -133,7 +127,7 @@ class DownloadParameters:
             negative=False,
             group=Panel.POST_PROCESS,
         ),
-    ] = _CONFIG.embeds
+    ] = None
     ffmpeg_location: Annotated[
         StrPath | None,
         Parameter(
@@ -143,12 +137,13 @@ class DownloadParameters:
             group=Panel.POST_PROCESS,
             validator=_validate_ffmpeg,
         ),
-    ] = _CONFIG.ffmpeg_location
+    ] = None
 
-    async def build_options(
-        self, download_config: DownloadOptions | None = None
-    ) -> DownloadOptions:
-        if not download_config:
-            download_config = load_config().download
-
-        return apply_overrides(download_config, self)
+    async def build_options(self) -> DownloadOptions:
+        data = asdict(self)
+        data |= {
+            "output_template": self.output,
+            "format_type": self.format,
+            "convert_to": self.convert,
+        }
+        return DownloadOptions(**data)

@@ -41,7 +41,6 @@ async def download(
     # Lazy startup
     with CONSOLE.status("Starting[blink]...[/]"):
         import remora
-        from remora_cli.config import load_config
         from remora_cli.pipeline.extractor import extract_queries
 
         try:
@@ -52,10 +51,9 @@ async def download(
             )
             download.ffmpeg_location = None
 
-        config = load_config()
         client = remora.Client(
-            download_options=await download.build_options(config.download),
-            network_options=await network.build_options(config.network),
+            download_options=await download.build_options(),
+            network_options=await network.build_options(),
         )
 
     async with client:

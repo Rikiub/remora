@@ -1,12 +1,13 @@
 """Reusable option groups shared across commands."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Annotated, get_args
 
 from cyclopts import CycloptsError, Parameter, validators
 from pydantic import AnyUrl
 
+from remora.constants import DEFAULT_IMPERSONATE_TARGET
 from remora.cookies import BrowserName
 from remora.models import (
     Cookies,
@@ -14,11 +15,8 @@ from remora.models import (
     NetworkOptions,
     validate_impersonate_target,
 )
-from remora_cli.config import load_config
-from remora_cli.parameters.helpers import apply_overrides
 
 _BROWSER_NAMES = get_args(BrowserName)
-_CONFIG = load_config().network
 
 
 def _validate_cookies(type_, value):
@@ -52,14 +50,14 @@ class NetworkParameters:
             metavar="FILE|BROWSER",
             validator=_validate_cookies,
         ),
-    ] = _CONFIG.cookies  # ty: ignore[invalid-assignment]
+    ] = None
     proxy: Annotated[
         AnyUrl | None,
         Parameter(
             help="HTTP/HTTPS/SOCKS5 proxy URL.",
             metavar="URL",
         ),
-    ] = _CONFIG.proxy
+    ] = None
     impersonate: Annotated[
         ImpersonateClient | str | None,
         Parameter(
@@ -67,18 +65,10 @@ class NetworkParameters:
             metavar="BROWSER",
             validator=lambda type, v: validate_impersonate_target(v) if v else None,
         ),
-    ] = _CONFIG.impersonate
+    ] = DEFAULT_IMPERSONATE_TARGET
 
-    async def build_options(
-        self, network_config: NetworkOptions | None = None
-    ) -> NetworkOptions:
-        from remora_cli.config import load_config
-
-        if not network_config:
-            network_config = load_config().network
-
-        options = apply_overrides(network_config, self)
-        cookies = options.cookies
+    async def build_options(self) -> NetworkOptions:
+        cookies = self.cookies
 
         if cookies is not None and not isinstance(cookies, Cookies):
             if isinstance(cookies, Path):
@@ -93,8 +83,7 @@ class NetworkParameters:
                 except (FileNotFoundError, AttributeError) as error:
                     raise CycloptsError(str(error))
 
-        return NetworkOptions(
-            cookies=cookies,
-            proxy=options.proxy,
-            impersonate=options.impersonate,
-        )
+        data = asdict(self)
+        data["cookies"] = cookies
+
+        return NetworkOptions(**data)
