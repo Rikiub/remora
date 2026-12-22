@@ -14,63 +14,58 @@ from remora_cli.parameters.display import DisplayParameters
 from remora_cli.parameters.groups import Groups
 from remora_cli.ui.rich import CONSOLE
 
+app = App(
+    help="Fishy data extractor/downloader ✨",
+    help_format="rich",
+    help_on_error=True,
+    error_console=CONSOLE,
+    default_parameter=Parameter(
+        consume_multiple=True,  # Allow pass multiple arguments to a list parameter
+    ),
+)
 
-def create() -> App:
-    """Create root app."""
-    app = App(
-        help="Fishy data extractor/downloader ✨",
-        help_format="rich",
-        help_on_error=True,
-        error_console=CONSOLE,
-        default_parameter=Parameter(
-            consume_multiple=True,  # Allow pass multiple arguments to a list parameter
+# Setup Rich Traceback for better debugging experience
+app.register_install_completion_command()
+traceback.install(console=CONSOLE)
+
+# Init default display options
+DisplayParameters()
+
+# Config file
+config_path = get_config_path()
+
+
+@app.meta.default
+def main(
+    *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
+    config: Annotated[
+        Path | bool,
+        Parameter(
+            help="Path to configuration file.",
+            metavar="PATH",
+            group=Groups.CONFIGURATION,
         ),
-    )
-
-    # Setup Rich Traceback for better debugging experience
-    app.register_install_completion_command()
-    traceback.install(console=CONSOLE)
-
-    # Init default display options
-    DisplayParameters()
-
-    # Config file
-    config_path = get_config_path()
-
-    @app.meta.default
-    def main(
-        *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
-        config: Annotated[
-            Path | bool,
-            Parameter(
-                help="Path to configuration file.",
-                metavar="PATH",
-                group=Groups.CONFIGURATION,
-            ),
-        ] = config_path,
-    ):
-        if config:
-            app.config = cyclopts.config.Toml(
-                config if isinstance(config, Path) else config_path,
-                search_parents=True,
-            )
-        else:
-            app.config = None
-
-        return app(tokens)
-
-    # Create commands
-    app.command(download, group=Groups.SUBCOMMANDS)
-    app.command(extract, group=Groups.SUBCOMMANDS)
-    app.command(config_app)
-
-    return app
+    ] = config_path,
+):
+    if config:
+        app.config = cyclopts.config.Toml(
+            config if isinstance(config, Path) else config_path,
+            search_parents=True,
+        )
+    else:
+        app.config = None
+    return app(tokens)
 
 
+# Subcommands
+app.command(download, group=Groups.SUBCOMMANDS)
+app.command(extract, group=Groups.SUBCOMMANDS)
+app.command(config_app)
+
+
+# Entry point
 def run(*tokens: None | str | Iterable[str]):
     """Run app and handle exceptions."""
-    app = create()
-
     try:
         app.meta(*tokens)
     except CycloptsError as e:
