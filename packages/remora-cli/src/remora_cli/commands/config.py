@@ -102,7 +102,7 @@ def show(
         toml_str = tomli_w.dumps(data)
 
         if console.is_terminal:
-            syntax = Syntax(toml_str, "toml", line_numbers=True)
+            syntax = Syntax(toml_str, "toml", theme="ansi_dark")
             smart_print(syntax)
         else:
             print(toml_str)
