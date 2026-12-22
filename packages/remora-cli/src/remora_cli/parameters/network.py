@@ -69,18 +69,15 @@ class NetworkParameters:
     async def build_options(self) -> NetworkOptions:
         cookies = self.cookies
 
-        if cookies is not None and not isinstance(cookies, Cookies):
-            if isinstance(cookies, Path):
-                cookies = Cookies.from_file(cookies)
-            elif isinstance(cookies, str) and Path(cookies).is_file():
-                cookies = Cookies.from_file(Path(cookies))
-            else:
-                from remora.cookies import extract_cookies_from_browser
+        if isinstance(cookies, Path):
+            cookies = Cookies.from_file(cookies)
+        elif cookies and cookies in _BROWSER_NAMES:
+            from remora.cookies import extract_cookies_from_browser
 
-                try:
-                    cookies = await extract_cookies_from_browser(cookies)
-                except (FileNotFoundError, AttributeError) as error:
-                    raise CycloptsError(str(error))
+            try:
+                cookies = await extract_cookies_from_browser(cookies)
+            except (FileNotFoundError, AttributeError) as error:
+                raise CycloptsError(str(error))
 
         data = asdict(self)
         data["cookies"] = cookies
