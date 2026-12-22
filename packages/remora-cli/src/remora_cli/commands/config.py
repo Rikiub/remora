@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal, get_args, get_origin
 import tomli_w
 from cyclopts import App, CycloptsError, Parameter
 from loguru import logger
-from pydantic import TypeAdapter, ValidationError
+from pydantic import RootModel, TypeAdapter, ValidationError
 from rich.json import JSON
 from rich.syntax import Syntax
 from rich.text import Text
@@ -153,11 +153,18 @@ def _field_annotation(key: str) -> tuple[list[str], Any]:
         nested = annotation
         while get_origin(nested) is Annotated:
             nested = get_args(nested)[0]
-        if hasattr(nested, "model_fields"):
+        if hasattr(nested, "model_fields") and not (
+            isinstance(nested, type) and issubclass(nested, RootModel)
+        ):
             model = nested
         else:
             model = next(
-                (arg for arg in get_args(nested) if hasattr(arg, "model_fields")),
+                (
+                    arg
+                    for arg in get_args(nested)
+                    if hasattr(arg, "model_fields")
+                    and not (isinstance(arg, type) and issubclass(arg, RootModel))
+                ),
                 None,
             )
 
@@ -189,8 +196,85 @@ def _parse_value(annotation: Any, raw: str) -> Any:
     raise CycloptsError(f"Invalid value '{raw}': {msg}")
 
 
+def _all_config_keys() -> list[str]:
+    """Return every leaf (settable) config key as a dotted path."""
+    keys: list[str] = []
+
+    def walk(model: Any, prefix: str = "") -> None:
+        for name, field in getattr(model, "model_fields", {}).items():
+            annotation = field.annotation
+            nested = annotation
+            while get_origin(nested) is Annotated:
+                nested = get_args(nested)[0]
+
+            candidate: Any = None
+            if hasattr(nested, "model_fields") and not (
+                isinstance(nested, type) and issubclass(nested, RootModel)
+            ):
+                candidate = nested
+            else:
+                for arg in get_args(nested):
+                    if hasattr(arg, "model_fields") and not (
+                        isinstance(arg, type) and issubclass(arg, RootModel)
+                    ):
+                        candidate = arg
+                        break
+
+            if candidate is not None:
+                walk(candidate, f"{prefix}{name}.")
+            else:
+                keys.append(f"{prefix}{name}")
+
+    walk(Config)
+    return keys
+
+
+def _complete_config_key(context: Any) -> list[str]:
+    """Complete a dotted config key."""
+    incomplete = getattr(context, "incomplete", "") or ""
+    return [key for key in _all_config_keys() if key.startswith(incomplete)]
+
+
+def _complete_config_value(context: Any) -> list[str]:
+    """Complete the value for the config key already typed."""
+    try:
+        key_arg = context["key"]
+    except KeyError:
+        return []
+
+    key = getattr(key_arg, "raw", None)
+    if not key:
+        key = getattr(key_arg, "value", None)
+    if not isinstance(key, str) or not key:
+        return []
+
+    try:
+        parts, annotation = _field_annotation(key)
+    except CycloptsError:
+        return []
+
+    accepted = _accepted_values(tuple(parts))
+    if accepted:
+        return accepted
+
+    nested = annotation
+    while get_origin(nested) is Annotated:
+        nested = get_args(nested)[0]
+
+    if nested is bool:
+        return ["true", "false"]
+
+    if hasattr(nested, "__members__"):
+        return [str(member.value) for member in nested]
+
+    return []
+
+
 @app.command(name="set", group=Panel.INTERACTIVE)
-def set_value(key: str, value: str):
+def set_value(
+    key: Annotated[str, Parameter(completer=_complete_config_key)],
+    value: Annotated[str, Parameter(completer=_complete_config_value)],
+):
     """Set a configuration value.
 
     Use dotted keys like 'download.concurrency' or 'network.impersonate'.
@@ -239,7 +323,7 @@ def set_value(key: str, value: str):
 
 
 @app.command(name="get", group=Panel.INTERACTIVE)
-def get_value(key: str):
+def get_value(key: Annotated[str, Parameter(completer=_complete_config_key)]):
     """Get a configuration value."""
     _field_annotation(key)
     value = rgetattr(Config.load(), key)
@@ -247,7 +331,7 @@ def get_value(key: str):
 
 
 @app.command(name="unset", group=Panel.INTERACTIVE)
-def unset_value(key: str):
+def unset_value(key: Annotated[str, Parameter(completer=_complete_config_key)]):
     """Reset a configuration value to its default."""
     parts, _ = _field_annotation(key)
     config = Config.load()
