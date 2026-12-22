@@ -26,11 +26,11 @@ app = App(
 
 
 class Panel(StrEnum):
-    HANDLER = "Handler"
     INTERACTIVE = "Interactive"
+    VIEW = "View"
 
 
-@app.command(group=Panel.HANDLER)
+@app.command(group=Panel.VIEW)
 def init(
     *,
     force: Annotated[
@@ -54,13 +54,13 @@ def init(
     logger.success(f"Successfully initialized configuration at {config_path}")
 
 
-@app.command(group=Panel.HANDLER)
+@app.command(group=Panel.VIEW)
 def path():
     """Show configuration file path."""
     print(get_config_path())
 
 
-@app.command(group=Panel.HANDLER)
+@app.command(group=Panel.VIEW)
 def show(
     *,
     format: Annotated[
