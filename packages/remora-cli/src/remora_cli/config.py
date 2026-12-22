@@ -13,8 +13,9 @@ from pydantic_settings import (
     TomlConfigSettingsSource,
 )
 
-from remora import NetworkOptions
-from remora.models import DownloadOptions
+from remora import NetworkOptions as RemoraNetworkOptions
+from remora.cookies import BrowserName
+from remora.models import Cookies, DownloadOptions
 from remora.path import get_config_dir
 
 __all__ = [
@@ -23,7 +24,6 @@ __all__ = [
     "load_config",
     "save_config",
     "set_config_override",
-    "validate_config",
 ]
 
 _config_override: Path | bool = True
@@ -41,6 +41,12 @@ def get_config_path() -> Path:
         return _config_override
     else:
         return get_config_dir() / "config.toml"
+
+
+class NetworkOptions(RemoraNetworkOptions):
+    """CLI configuration network options."""
+
+    cookies: Cookies | BrowserName | Path | None = None  # ty: ignore[incompatible-attribute-override]
 
 
 class Config(BaseSettings):

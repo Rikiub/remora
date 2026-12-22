@@ -25,6 +25,7 @@ from remora_cli.config import (
 )
 from remora_cli.parameters.download import DownloadParameters
 from remora_cli.parameters.groups import Groups
+from remora_cli.parameters.helpers import apply_overrides
 from remora_cli.parameters.network import NetworkParameters
 from remora_cli.ui.rich import Console, smart_print
 from remora_cli.ui.table import dict_to_table
@@ -190,7 +191,7 @@ async def set_value(*, parameters: ConfigParameters = ConfigParameters()):
         if parameters.download:
             config.download = await parameters.download.build_options(config.download)
         if parameters.network:
-            config.network = await parameters.network.build_options(config.network)
+            config.network = apply_overrides(config.network, parameters.network)
     except ValidationError as exc:
         for error in exc.errors():
             raise CycloptsError(
