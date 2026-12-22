@@ -69,6 +69,7 @@ class DownloadParameters:
         Parameter(
             help="Prefered audio and subtitle languages (e.g. [green]en[/] and [green]es[/]).",
             negative=False,
+            show_default=False,
             group=Panel.FILTERS,
         ),
     ] = (DEFAULT_LANGUAGE,)
